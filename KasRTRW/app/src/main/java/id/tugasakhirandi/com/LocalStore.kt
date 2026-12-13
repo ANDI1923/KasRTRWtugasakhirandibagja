@@ -16,15 +16,19 @@ import java.util.Locale
 import java.util.UUID
 
 /** Local-only data store. Data belongs to this installation and is never synchronized. */
-class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.db", null, 1) {
+class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE users (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-        listOf("warga", "jenis", "tagihan", "transaksi", "pengumuman", "permohonan").forEach {
+        listOf("warga", "jenis", "tagihan", "transaksi", "pengumuman", "permohonan", "payment_proofs").forEach {
             db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
         }
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS payment_proofs (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+        }
+    }
 
     @Synchronized
     fun request(method: String, rawPath: String, body: JSONObject?): Resp {
@@ -48,7 +52,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         val me = currentUser()
 
         if (path == "/api/ping" && method == "GET") {
-            return ok(jsonOf("name" to "KasRTRW", "paymentConfigured" to false))
+            return ok(jsonOf("name" to "RUCAS", "paymentConfigured" to false))
         }
         if (path == "/api/auth/register" && method == "POST") return register(body)
         if (path == "/api/auth/login" && method == "POST") return login(body)
@@ -73,6 +77,9 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         }
         if (path == "/api/tagihan/generate" && method == "POST") return generateBills(body, me)
         if (path.startsWith("/api/tagihan/")) return billAction(path, method, me)
+        if (path == "/api/bukti-pembayaran" || path.startsWith("/api/bukti-pembayaran/")) {
+            return paymentProofs(method, body, path, me)
+        }
         if (path == "/api/transaksi") return transactions(method, body, query, me)
         if (path.startsWith("/api/transaksi/")) return transactionDetail(path, method, me)
         if (path == "/api/laporan/bulanan" && method == "GET") return monthlyReport(query["periode"])
@@ -260,6 +267,14 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
                     val now = System.currentTimeMillis()
                     bill.put("lunas", true).put("tanggalBayar", now).put("metode", "Tunai")
                     put("tagihan", bill)
+                    rows("payment_proofs")
+                        .filter { it.optString("tagihanId") == id && it.optString("status") == "menunggu" }
+                        .forEach { proof ->
+                            proof.put("status", "ditutup")
+                                .put("alasan", "Tagihan dibayar tunai oleh Ketua RT.")
+                                .put("tanggalPemeriksaan", now)
+                            put("payment_proofs", proof)
+                        }
                     val transactionId = "iuran_$id"
                     put("transaksi", jsonOf(
                         "id" to transactionId, "tipe" to "MASUK", "jumlah" to bill.optLong("nominal"),
@@ -278,6 +293,96 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
             else -> return fail("Fitur tidak tersedia", 404)
         }
         return ok(bill)
+    }
+
+    private fun paymentProofs(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (path == "/api/bukti-pembayaran") {
+            return when (method) {
+                "GET" -> {
+                    val proofs = rows("payment_proofs")
+                        .filter { isRt(me) || it.optString("wargaEmail") == me.optString("email") }
+                        .sortedByDescending { it.optLong("tanggal") }
+                    ok(array(proofs))
+                }
+                "POST" -> {
+                    if (isRt(me)) return fail("Bukti pembayaran diajukan oleh warga", 403)
+                    val billId = body.optString("tagihanId").trim()
+                    val bill = scopedBills(me).firstOrNull { it.optString("id") == billId }
+                        ?: return fail("Tagihan tidak ditemukan untuk akun warga ini", 404)
+                    if (bill.optBoolean("lunas")) return fail("Tagihan sudah lunas")
+                    val photo = body.optString("foto").trim()
+                    if (photo.isEmpty()) return fail("Foto bukti pembayaran wajib dipilih")
+                    if (photo.length > 1_000_000) return fail("Ukuran foto terlalu besar")
+                    val pending = rows("payment_proofs").any {
+                        it.optString("tagihanId") == billId && it.optString("status") == "menunggu"
+                    }
+                    if (pending) return fail("Bukti pembayaran untuk tagihan ini masih menunggu pemeriksaan")
+                    val proof = jsonOf(
+                        "id" to UUID.randomUUID().toString(),
+                        "tagihanId" to billId,
+                        "wargaNama" to me.optString("nama"),
+                        "wargaEmail" to me.optString("email"),
+                        "jenisNama" to bill.optString("jenisNama"),
+                        "periode" to bill.optString("periode"),
+                        "nominal" to bill.optLong("nominal"),
+                        "foto" to photo,
+                        "keterangan" to body.optString("keterangan").trim(),
+                        "status" to "menunggu",
+                        "tanggal" to System.currentTimeMillis()
+                    )
+                    put("payment_proofs", proof)
+                    ok(proof)
+                }
+                else -> fail("Metode tidak tersedia", 405)
+            }
+        }
+
+        if (!isRt(me) || method != "POST" || !path.endsWith("/status")) {
+            return fail("Hanya RT yang dapat memeriksa bukti pembayaran", 403)
+        }
+        val id = path.removePrefix("/api/bukti-pembayaran/").substringBefore('/')
+        val proof = get("payment_proofs", id) ?: return fail("Bukti pembayaran tidak ditemukan", 404)
+        if (proof.optString("status") != "menunggu") return fail("Bukti pembayaran sudah diperiksa")
+        val status = body.optString("status")
+        if (status !in listOf("disetujui", "ditolak")) return fail("Status tidak valid")
+
+        val bill = if (status == "disetujui") {
+            get("tagihan", proof.optString("tagihanId"))
+                ?: return fail("Tagihan tidak ditemukan", 404)
+        } else null
+        val transaction = if (bill != null) {
+            if (bill.optBoolean("lunas")) return fail("Tagihan sudah lunas")
+            val now = System.currentTimeMillis()
+            bill.put("lunas", true).put("tanggalBayar", now).put("metode", "Bukti pembayaran")
+            jsonOf(
+                "id" to "iuran_${bill.optString("id")}",
+                "tipe" to "MASUK",
+                "jumlah" to bill.optLong("nominal"),
+                "kategori" to "Iuran ${bill.optString("jenisNama")}",
+                "keterangan" to "${bill.optString("wargaNama")} - ${bill.optString("periode")}",
+                "tanggal" to now,
+                "bulan" to monthKey(now),
+                "foto" to proof.optString("foto"),
+                "hasFoto" to true,
+                "tagihanId" to bill.optString("id"),
+                "dibuatOleh" to me.optString("nama"),
+                "metode" to "Bukti pembayaran"
+            )
+        } else null
+
+        proof.put("status", status).put("diperiksaOleh", me.optString("nama"))
+            .put("tanggalPemeriksaan", System.currentTimeMillis())
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (bill != null) put("tagihan", bill)
+            if (transaction != null) put("transaksi", transaction)
+            put("payment_proofs", proof)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return ok(proof)
     }
 
     private fun scopedBills(me: JSONObject): List<JSONObject> {
@@ -466,6 +571,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
             base.put("tunggakan", bills.sumOf { it.optLong("nominal") })
             base.put("tagihanBelum", bills.size)
             base.put("permohonanPending", rows("permohonan").count { it.optString("status") == "menunggu" })
+            base.put("buktiPembayaranPending", rows("payment_proofs").count { it.optString("status") == "menunggu" })
         } else {
             val bills = scopedBills(me).filter { !it.optBoolean("lunas") }
             base.put("profil", rows("warga").firstOrNull { it.optString("email") == me.optString("email") } ?: JSONObject.NULL)

@@ -168,9 +168,10 @@ class DashboardFragment : Fragment() {
         if (rt) {
             pair(b, Triple("Warga terdaftar", "${o.optInt("totalWarga")}", "warga"), Triple("Keluarga", "${o.optInt("totalKeluarga")}", "keluarga"))
             pair(b, Triple("Iuran belum dibayar", Fmt.rupiah(o.optLong("tunggakan")), "iuran"), Triple("Permohonan menunggu", "${o.optInt("permohonanPending")}", "permohonan"))
+            pair(b, Triple("Bukti pembayaran", "${o.optInt("buktiPembayaranPending")} menunggu", "bukti"), Triple("Warga mengajukan", "${o.optInt("permohonanPending")} permohonan", "permohonan"))
             aksi(b.actionsBox, "Catat transaksi", true) { startActivity(Intent(ctx, TransaksiFormActivity::class.java)) }
             aksi(b.actionsBox, "Kelola iuran", false) { main()?.navigate("iuran") }
-            main()?.setBadge(o.optInt("permohonanPending") > 0)
+            main()?.setBadge(o.optInt("permohonanPending") > 0 || o.optInt("buktiPembayaranPending") > 0)
         } else {
             pair(b, Triple("Tagihan belum dibayar", "${o.optInt("tagihanBelum")}", "iuran"), Triple("Total tagihan", Fmt.rupiah(o.optLong("tunggakan")), "iuran"))
             pair(b, Triple("Jatuh tempo ≤ 3 hari", "${o.optInt("jatuhTempoDekat")}", "iuran"), Triple("Permohonan saya", "${o.optInt("permohonanPending")} menunggu", "permohonan"))

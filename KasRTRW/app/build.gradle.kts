@@ -11,8 +11,8 @@ android {
         applicationId = "id.tugasakhirandi.com"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "2.2"
     }
 
     signingConfigs {

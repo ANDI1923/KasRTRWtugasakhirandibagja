@@ -200,24 +200,63 @@ class IuranFragment : ListFragment() {
             if (!r.ok) { showError(r.error ?: "Gagal memuat"); return@api }
             if (per != periode) return@api
             data = r.arr.objs().sortedWith(compareBy({ s(it, "wargaNama").lowercase() }, { s(it, "jenisNama").lowercase() }))
-            val now = System.currentTimeMillis()
-            val g = hijau(); val m = merah()
-            val lunas = data.count { it.optBoolean("lunas") }
-            val sisa = data.filter { !it.optBoolean("lunas") }.sumOf { it.optLong("nominal") }
-            tvRingkas?.text = if (data.isEmpty()) "" else "Lunas $lunas dari ${data.size} • Belum dibayar ${Fmt.rupiah(sisa)}"
-            showRows(data.map {
-                val ok = it.optBoolean("lunas")
-                val sub = Fmt.rupiah(it.optLong("nominal")) + " • " +
-                    if (ok) "Dibayar ${Fmt.tanggal(it.optLong("tanggalBayar"))}" else "Jatuh tempo ${Fmt.tanggal(it.optLong("jatuhTempo"))}"
-                val label = when {
-                    ok -> "LUNAS"
-                    it.optLong("jatuhTempo") < now -> "TERLAMBAT"
-                    else -> "BELUM"
+            if (isRt) {
+                tampilkanTagihan()
+            } else {
+                api("GET", "/api/bukti-pembayaran") proofs@{ result ->
+                    if (per != periode) return@proofs
+                    if (!result.ok) {
+                        showError(result.error ?: "Gagal memuat status bukti pembayaran")
+                        return@proofs
+                    }
+                    val latest = result.arr.objs()
+                        .groupBy { it.optString("tagihanId") }
+                        .mapValues { (_, items) -> items.maxByOrNull { it.optLong("tanggal") } }
+                    data = data.map { bill ->
+                        JSONObject(bill.toString()).put(
+                            "buktiStatus",
+                            latest[s(bill, "id")]?.optString("status").orEmpty()
+                        )
+                    }
+                    tampilkanTagihan()
                 }
-                val title = if (isRt) "${s(it, "wargaNama")} • ${s(it, "jenisNama")}" else s(it, "jenisNama")
-                Row(s(it, "id"), title, sub, label, if (ok) g else m)
-            })
+            }
         }
+    }
+
+    private fun tampilkanTagihan() {
+        val now = System.currentTimeMillis()
+        val green = hijau()
+        val red = merah()
+        val amber = kuning()
+        val paidCount = data.count { it.optBoolean("lunas") }
+        val unpaid = data.filter { !it.optBoolean("lunas") }
+        val remaining = unpaid.sumOf { it.optLong("nominal") }
+        tvRingkas?.text = if (data.isEmpty()) "" else
+            "Lunas $paidCount dari ${data.size} • Belum dibayar ${Fmt.rupiah(remaining)}"
+        showRows(data.map { bill ->
+            val paid = bill.optBoolean("lunas")
+            val proofStatus = s(bill, "buktiStatus")
+            val sub = Fmt.rupiah(bill.optLong("nominal")) + " • " +
+                if (paid) "Dibayar ${Fmt.tanggal(bill.optLong("tanggalBayar"))}"
+                else "Jatuh tempo ${Fmt.tanggal(bill.optLong("jatuhTempo"))}"
+            val label = when {
+                paid -> "LUNAS"
+                proofStatus == "menunggu" -> "MENUNGGU"
+                proofStatus == "ditolak" -> "KIRIM ULANG"
+                bill.optLong("jatuhTempo") < now -> "TERLAMBAT"
+                else -> "KIRIM BUKTI"
+            }
+            val title = if (isRt) "${s(bill, "wargaNama")} • ${s(bill, "jenisNama")}" else s(bill, "jenisNama")
+            val color = when {
+                paid -> green
+                proofStatus == "menunggu" -> amber
+                proofStatus == "ditolak" -> red
+                bill.optLong("jatuhTempo") < now -> red
+                else -> green
+            }
+            Row(s(bill, "id"), title, sub, label, color)
+        })
     }
 
     override fun onRow(r: Row) {
@@ -235,7 +274,18 @@ class IuranFragment : ListFragment() {
                 }
             }
         } else if (!lunas) {
-            Pay.pilihDanMulai(ctx, r.id, "ALL")
+            if (s(t, "buktiStatus") == "menunggu") {
+                Dialogs.info(ctx, "Bukti sedang diperiksa",
+                    "Bukti pembayaran Anda sudah dikirim dan sedang menunggu pemeriksaan Ketua RT di perangkat ini.")
+            } else {
+                startActivity(
+                    Intent(ctx, BuktiPembayaranActivity::class.java)
+                        .putExtra("tagihanId", r.id)
+                        .putExtra("jenisNama", s(t, "jenisNama"))
+                        .putExtra("periode", s(t, "periode"))
+                        .putExtra("nominal", t.optLong("nominal"))
+                )
+            }
         }
     }
 
@@ -475,7 +525,7 @@ class PengaturanFragment : ListFragment() {
         showRows(
             listOf(
                 Row("tema", "Tema tampilan", tema, "Ubah"),
-                Row("tentang", "Tentang aplikasi", "Kas RT/RW offline • data tersimpan di perangkat ini")
+                Row("tentang", "Tentang aplikasi", "RUCAS offline • data tersimpan di perangkat ini")
             )
         )
     }
@@ -492,7 +542,7 @@ class PengaturanFragment : ListFragment() {
                 Session.setTheme(ctx, mode)
                 androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
             }
-            "tentang" -> Dialogs.info(ctx, "Kas RT/RW", "Aplikasi pengelolaan kas dan iuran RT/RW.\n\nBerjalan offline. Data hanya tersimpan di perangkat ini dan tidak disinkronkan.\n\nPackage: id.tugasakhirandi.com")
+            "tentang" -> Dialogs.info(ctx, "RUCAS", "Aplikasi pengelolaan kas dan iuran RT/RW.\n\nBerjalan offline. Data hanya tersimpan di perangkat ini dan tidak disinkronkan.\n\nPackage: id.tugasakhirandi.com")
         }
     }
 }

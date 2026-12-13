@@ -20,14 +20,14 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
       - name: Rename APK
-        run: cp KasRTRW/app/build/outputs/apk/release/app-release.apk KasRTRW.apk
+        run: cp KasRTRW/app/build/outputs/apk/release/app-release.apk RUKAS.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: KasRTRW-apk
-          path: KasRTRW.apk
+          name: RUKAS-apk
+          path: RUKAS.apk
       - name: Publish link download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-terbaru --yes --cleanup-tag || true
-          gh release create apk-terbaru KasRTRW.apk --title "APK terbaru" --notes "Unduh KasRTRW.apk lalu install di HP." --latest
+          gh release create apk-terbaru RUKAS.apk --title "RUKAS APK terbaru" --notes "Unduh RUKAS.apk lalu install di HP." --latest
