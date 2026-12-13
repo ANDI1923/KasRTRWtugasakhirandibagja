@@ -16,15 +16,19 @@ import java.util.Locale
 import java.util.UUID
 
 /** Local-only data store. Data belongs to this installation and is never synchronized. */
-class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.db", null, 1) {
+class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE users (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-        listOf("warga", "jenis", "tagihan", "transaksi", "pengumuman", "permohonan").forEach {
+        listOf("warga", "jenis", "tagihan", "transaksi", "pengumuman", "permohonan", "pendaftaran", "komunitas", "rutinitas", "absensi").forEach {
             db.execSQL("CREATE TABLE $it (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
         }
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        listOf("pendaftaran", "komunitas", "rutinitas", "absensi").forEach {
+            db.execSQL("CREATE TABLE IF NOT EXISTS $it (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+        }
+    }
 
     @Synchronized
     fun request(method: String, rawPath: String, body: JSONObject?): Resp {
@@ -52,6 +56,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         }
         if (path == "/api/auth/register" && method == "POST") return register(body)
         if (path == "/api/auth/login" && method == "POST") return login(body)
+        if (path == "/api/auth/reset" && method == "POST") return resetPassword(body)
         if (me == null) return fail("Silakan masuk terlebih dahulu", 401)
 
         if (path == "/api/me" && method == "GET") {
@@ -81,9 +86,15 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         if (path.startsWith("/api/pengumuman/")) return announcements(method, body, path, me)
         if (path == "/api/permohonan") return requests(method, body, path, me)
         if (path.startsWith("/api/permohonan/")) return requests(method, body, path, me)
+        if (path == "/api/rutinitas/chart" && method == "GET") return routineChart(me)
+        if (path == "/api/pendaftaran" || path.startsWith("/api/pendaftaran/")) return registrations(method, body, path, me)
+        if (path == "/api/komunitas" || path.startsWith("/api/komunitas/")) return community(method, body, path, me)
+        if (path == "/api/rutinitas" || path.startsWith("/api/rutinitas/")) return routines(method, body, path, me)
+        if (path.startsWith("/api/rutinitas/")) return routines(method, body, path, me)
+        if (path.startsWith("/api/absensi")) return attendance(method, body, path, me)
         if (path == "/api/dashboard" && method == "GET") return dashboard(me)
         if (path == "/api/pembayaran" && method == "GET") return ok(JSONArray())
-        if (path.startsWith("/api/pembayaran/")) return fail("Pembayaran online tidak tersedia dalam mode offline")
+        if (path.startsWith("/api/pembayaran/")) return paymentProof(method, body, path, me)
         return fail("Fitur tidak tersedia", 404)
     }
 
@@ -103,20 +114,185 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         val user = jsonOf(
             "id" to UUID.randomUUID().toString(), "nama" to name, "email" to email,
             "role" to role, "salt" to hex(salt),
-            "passHash" to passwordHash(password, salt)
+            "passHash" to passwordHash(password, salt),
+            "status" to if (role == "warga") "menunggu" else "aktif"
         )
         put("users", user)
+        if (role == "warga") {
+            val registration = jsonOf(
+                "id" to UUID.randomUUID().toString(), "userId" to user.optString("id"),
+                "nama" to name, "email" to email, "nik" to body.optString("nik").trim(),
+                "noKk" to body.optString("noKk").trim(), "alamat" to body.optString("alamat").trim(),
+                "noHp" to body.optString("noHp").trim(), "status" to "menunggu",
+                "tanggal" to System.currentTimeMillis()
+            )
+            put("pendaftaran", registration)
+            return ok(jsonOf("pending" to true, "user" to jsonOf(
+                "id" to user.optString("id"), "nama" to name, "email" to email, "role" to role
+            ), "pesan" to "Pendaftaran dikirim dan menunggu persetujuan RT"))
+        }
         return sessionResponse(user)
     }
 
     private fun login(body: JSONObject): Resp {
         val email = body.optString("email").trim().lowercase(Locale.US)
         val user = rows("users").firstOrNull { it.optString("email") == email } ?: return fail("Email atau password salah", 401)
+        if (user.optString("status") == "menunggu") return fail("Akun masih menunggu persetujuan RT", 403)
         val salt = hexBytes(user.optString("salt")) ?: return fail("Data akun rusak")
         if (passwordHash(body.optString("password"), salt) != user.optString("passHash")) {
             return fail("Email atau password salah", 401)
         }
         return sessionResponse(user)
+    }
+
+    private fun resetPassword(body: JSONObject): Resp {
+        val email = body.optString("email").trim().lowercase(Locale.US)
+        val password = body.optString("password")
+        if (!email.matches(Regex("^\\S+@\\S+\\.\\S+$"))) return fail("Email tidak valid")
+        if (password.length < 6) return fail("Password minimal 6 karakter")
+        val user = rows("users").firstOrNull { it.optString("email") == email } ?: return fail("Email tidak terdaftar", 404)
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        user.put("salt", hex(salt))
+        user.put("passHash", passwordHash(password, salt))
+        put("users", user)
+        return ok(jsonOf("pesan" to "Password berhasil diperbarui"))
+    }
+
+    private fun registrations(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (!isRt(me) && method != "GET") return fail("Hanya RT yang boleh memproses pendaftaran", 403)
+        if (method == "GET") {
+            val list = rows("pendaftaran").sortedByDescending { it.optLong("tanggal") }
+            return ok(array(if (isRt(me)) list else list.filter { it.optString("email") == me.optString("email") }))
+        }
+        val id = idFromPath(path, "/api/pendaftaran/")
+        val item = get("pendaftaran", id) ?: return fail("Pendaftaran tidak ditemukan", 404)
+        val status = body.optString("status")
+        if (status !in listOf("disetujui", "ditolak")) return fail("Status tidak valid")
+        item.put("status", status)
+        put("pendaftaran", item)
+        val user = rows("users").firstOrNull { it.optString("id") == item.optString("userId") }
+        if (status == "disetujui" && user != null) {
+            user.put("status", "aktif")
+            put("users", user)
+            val existing = rows("warga").firstOrNull { it.optString("email") == item.optString("email") }
+            val warga = existing ?: jsonOf(
+                "id" to UUID.randomUUID().toString(), "nama" to item.optString("nama"),
+                "email" to item.optString("email"), "nik" to item.optString("nik"),
+                "noKk" to item.optString("noKk"), "hubungan" to "Anggota",
+                "alamat" to item.optString("alamat"), "noHp" to item.optString("noHp")
+            )
+            if (existing != null) {
+                warga.put("nik", item.optString("nik")); warga.put("noKk", item.optString("noKk"))
+                warga.put("alamat", item.optString("alamat")); warga.put("noHp", item.optString("noHp"))
+            }
+            put("warga", warga)
+        } else if (status == "ditolak" && user != null) {
+            user.put("status", "ditolak")
+            put("users", user)
+        }
+        return ok(item)
+    }
+
+    private fun community(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (method == "GET") return ok(array(rows("komunitas").sortedByDescending { it.optLong("tanggal") }))
+        if (method != "POST") return fail("Metode tidak tersedia", 405)
+        val text = body.optString("pesan").trim()
+        if (text.isEmpty()) return fail("Pesan wajib diisi")
+        val item = jsonOf(
+            "id" to UUID.randomUUID().toString(), "pesan" to text,
+            "nama" to me.optString("nama"), "email" to me.optString("email"),
+            "role" to me.optString("role"), "tanggal" to System.currentTimeMillis()
+        )
+        put("komunitas", item)
+        return ok(item)
+    }
+
+    private fun routines(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (method == "GET") return ok(array(rows("rutinitas").sortedWith(compareBy({ it.optString("hari") }, { it.optString("jam") }))))
+        if (method == "POST") {
+            if (!isRt(me)) return fail("Hanya RT yang boleh membuat jadwal", 403)
+            val nama = body.optString("nama").trim()
+            val hari = body.optString("hari").trim()
+            val jam = body.optString("jam").trim()
+            if (nama.isEmpty() || hari.isEmpty()) return fail("Nama kegiatan dan hari wajib diisi")
+            val item = jsonOf(
+                "id" to UUID.randomUUID().toString(), "nama" to nama, "jenis" to body.optString("jenis", "Rutinitas"),
+                "hari" to hari, "jam" to jam, "lokasi" to body.optString("lokasi").trim(),
+                "tanggal" to System.currentTimeMillis()
+            )
+            put("rutinitas", item)
+            return ok(item)
+        }
+        if (method == "DELETE") {
+            if (!isRt(me)) return fail("Hanya RT yang boleh menghapus jadwal", 403)
+            val id = idFromPath(path, "/api/rutinitas/")
+            delete("rutinitas", id)
+            return ok(JSONObject.NULL)
+        }
+        return fail("Metode tidak tersedia", 405)
+    }
+
+    private fun attendance(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (method == "GET") {
+            val list = rows("absensi").filter { isRt(me) || it.optString("email") == me.optString("email") }
+                .sortedByDescending { it.optLong("tanggal") }
+            return ok(array(list))
+        }
+        if (method != "POST") return fail("Metode tidak tersedia", 405)
+        val rutinitasId = body.optString("rutinitasId")
+        val jenis = body.optString("jenis")
+        if (rutinitasId.isEmpty()) return fail("Jadwal wajib dipilih")
+        if (jenis !in listOf("hadir", "ganti")) return fail("Jenis absensi tidak valid")
+        val item = jsonOf(
+            "id" to UUID.randomUUID().toString(), "rutinitasId" to rutinitasId,
+            "nama" to me.optString("nama"), "email" to me.optString("email"),
+            "jenis" to jenis, "hariGanti" to body.optString("hariGanti").trim(),
+            "keterangan" to body.optString("keterangan").trim(), "status" to "menunggu",
+            "tanggal" to System.currentTimeMillis()
+        )
+        put("absensi", item)
+        return ok(item)
+    }
+
+    private fun routineChart(me: JSONObject): Resp {
+        val rutinitas = rows("rutinitas")
+        val absensi = rows("absensi")
+        val labels = JSONArray(rutinitas.map { it.optString("nama") })
+        val hadir = JSONArray(rutinitas.map { r ->
+            absensi.count { it.optString("rutinitasId") == r.optString("id") && it.optString("jenis") == "hadir" }
+        })
+        val ganti = JSONArray(rutinitas.map { r ->
+            absensi.count { it.optString("rutinitasId") == r.optString("id") && it.optString("jenis") == "ganti" }
+        })
+        return ok(jsonOf("labels" to labels, "hadir" to hadir, "ganti" to ganti, "jumlahKegiatan" to rutinitas.size))
+    }
+
+    private fun paymentProof(method: String, body: JSONObject, path: String, me: JSONObject): Resp {
+        if (method != "POST") return fail("Metode tidak tersedia", 405)
+        val id = path.removePrefix("/api/pembayaran/").substringBefore('/')
+        val bill = get("tagihan", id) ?: return fail("Tagihan tidak ditemukan", 404)
+        val foto = body.optString("foto")
+        if (foto.isEmpty()) return fail("Foto bukti transfer wajib dilampirkan")
+        val wargaEmail = bill.optString("wargaEmail")
+        if (!isRt(me) && wargaEmail != me.optString("email")) return fail("Bukti hanya dapat diunggah untuk tagihan sendiri", 403)
+        bill.put("buktiFoto", foto)
+        bill.put("buktiTanggal", System.currentTimeMillis())
+        bill.put("buktiStatus", "menunggu_verifikasi")
+        put("tagihan", bill)
+        val item = jsonOf(
+            "id" to UUID.randomUUID().toString(), "tagihanId" to id,
+            "wargaNama" to bill.optString("wargaNama"), "wargaEmail" to wargaEmail,
+            "nominal" to bill.optLong("nominal"), "foto" to foto,
+            "status" to "menunggu_verifikasi", "tanggal" to System.currentTimeMillis()
+        )
+        put("permohonan", jsonOf(
+            "id" to item.optString("id"), "wargaNama" to item.optString("nama"),
+            "wargaEmail" to item.optString("wargaEmail"), "jenis" to "Bukti transfer",
+            "isi" to "Tagihan ${bill.optString("jenisNama")} • ${Fmt.rupiah(bill.optLong("nominal"))}",
+            "status" to "menunggu", "tanggal" to item.optLong("tanggal"),
+            "foto" to item.optString("foto")
+        ))
+        return ok(item)
     }
 
     private fun sessionResponse(user: JSONObject): Resp {
@@ -149,6 +325,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
                 val id = if (method == "POST") UUID.randomUUID().toString() else idFromPath(path, "/api/warga/")
                 val w = jsonOf(
                     "id" to id, "nama" to body.optString("nama").trim(),
+                    "nik" to body.optString("nik").trim(),
                     "noKk" to body.optString("noKk").trim(),
                     "hubungan" to body.optString("hubungan").trim().ifEmpty { "Anggota" },
                     "alamat" to body.optString("alamat").trim(), "noHp" to body.optString("noHp").trim(),

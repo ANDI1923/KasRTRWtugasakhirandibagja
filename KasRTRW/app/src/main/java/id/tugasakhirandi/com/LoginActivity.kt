@@ -46,6 +46,7 @@ class LoginActivity : BaseActivity() {
             refresh()
             sembunyiError()
         }
+        b.tvLupaPassword.setOnClickListener { lupaPassword() }
         b.btnSubmit.setOnClickListener { kirim() }
         Anim.enter(listOf(b.tvBrand, b.tvTagline, b.formCard, b.tvToggle), 80L, 90L)
     }
@@ -57,8 +58,12 @@ class LoginActivity : BaseActivity() {
         b.tabWarga.text = if (daftar) "Daftar Warga" else "Login sebagai Warga"
         b.etNama.visibility = if (daftar) View.VISIBLE else View.GONE
         b.etKode.visibility = if (daftar && rt) View.VISIBLE else View.GONE
+        b.etNik.visibility = if (daftar && !rt) View.VISIBLE else View.GONE
+        b.etNoKk.visibility = if (daftar && !rt) View.VISIBLE else View.GONE
+        b.etAlamat.visibility = if (daftar && !rt) View.VISIBLE else View.GONE
         b.btnSubmit.text = if (daftar) "Buat akun" else "Masuk"
         b.tvToggle.text = if (daftar) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar"
+        b.tvLupaPassword.visibility = if (daftar) View.GONE else View.VISIBLE
     }
 
     private fun tampilError(msg: String) {
@@ -79,6 +84,29 @@ class LoginActivity : BaseActivity() {
         b.btnSubmit.text = if (on) "" else if (daftar) "Buat akun" else "Masuk"
     }
 
+    private fun lupaPassword() {
+        Dialogs.form(
+            this, "Pulihkan password lewat email",
+            listOf(
+                Dialogs.Field("Email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
+                Dialogs.Field("Password baru", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            )
+        ) { v ->
+            val email = v[0].trim().lowercase()
+            if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) "Format email tidak valid"
+            else if (v[1].length < 6) "Password minimal 6 karakter"
+            else {
+                loading(true)
+                Api.call("POST", "/api/auth/reset", jsonOf("email" to email, "password" to v[1])) { r ->
+                    loading(false)
+                    if (r.ok) tampilError("Password berhasil diperbarui. Silakan masuk.")
+                    else tampilError(r.error ?: "Pemulihan gagal")
+                }
+                null
+            }
+        }
+    }
+
     private fun kirim() {
         sembunyiError()
         val role = if (tabs.index == 0) "rt" else "warga"
@@ -90,6 +118,11 @@ class LoginActivity : BaseActivity() {
         if (pass.length < 6) { tampilError("Password minimal 6 karakter"); return }
         val kode = b.etKode.text.toString().trim()
         if (daftar && role == "rt" && kode.isEmpty()) { tampilError("Kode RT wajib diisi"); return }
+        if (daftar && role == "warga") {
+            if (b.etNik.text.length < 16) { tampilError("NIK harus 16 digit"); return }
+            if (b.etNoKk.text.length < 16) { tampilError("Nomor KK harus 16 digit"); return }
+            if (b.etAlamat.text.isBlank()) { tampilError("Alamat wajib diisi"); return }
+        }
 
         loading(true)
         val body = jsonOf("email" to email, "password" to pass)
@@ -97,11 +130,20 @@ class LoginActivity : BaseActivity() {
             body.put("nama", nama)
             body.put("role", role)
             body.put("kode", kode)
+            if (role == "warga") {
+                body.put("nik", b.etNik.text.toString().trim())
+                body.put("noKk", b.etNoKk.text.toString().trim())
+                body.put("alamat", b.etAlamat.text.toString().trim())
+            }
         }
         Api.call("POST", if (daftar) "/api/auth/register" else "/api/auth/login", body) { r ->
             loading(false)
             if (!r.ok) {
                 tampilError(r.error ?: "Gagal masuk")
+                return@call
+            }
+            if (r.obj.optBoolean("pending")) {
+                tampilError(r.obj.optString("pesan"))
                 return@call
             }
             val o = r.obj

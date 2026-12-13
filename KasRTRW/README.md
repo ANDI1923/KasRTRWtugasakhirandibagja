@@ -2,6 +2,15 @@
 
 Aplikasi Android untuk demo pencatatan kas, warga, iuran, pengumuman, dan laporan RT/RW.
 
+## Versi 3.0
+
+- Pendaftaran warga baru dengan NIK, KK, alamat, dan persetujuan RT.
+- Pemulihan password berbasis email pada akun lokal.
+- Komunitas pesan internal RT dan warga.
+- Jadwal siskamling, kerja bakti, dan kegiatan Agustusan beserta konfirmasi hadir/ganti hari.
+- Grafik kehadiran dan pengajuan ganti hari pada dashboard.
+- Lampiran bukti transfer untuk verifikasi oleh RT.
+
 ## Jalankan
 
 1. Buka folder `KasRTRW` di Android Studio.

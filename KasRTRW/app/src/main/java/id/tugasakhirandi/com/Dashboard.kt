@@ -97,6 +97,23 @@ class DashboardFragment : Fragment() {
             }
             tampil(v, r.obj)
             muatGrafik()
+            muatRutinitas()
+        }
+    }
+
+    private fun muatRutinitas() {
+        api("GET", "/api/rutinitas/chart") { r ->
+            val v = vb ?: return@api
+            if (!r.ok) return@api
+            val o = r.obj
+            val labels = o.optJSONArray("labels")?.strings() ?: emptyList()
+            val hadir = o.optJSONArray("hadir")?.let { arr ->
+                (0 until arr.length()).map { arr.optInt(it) }
+            } ?: emptyList()
+            val ganti = o.optJSONArray("ganti")?.let { arr ->
+                (0 until arr.length()).map { arr.optInt(it) }
+            } ?: emptyList()
+            v.routineChart.setData(labels, hadir, ganti)
         }
     }
 

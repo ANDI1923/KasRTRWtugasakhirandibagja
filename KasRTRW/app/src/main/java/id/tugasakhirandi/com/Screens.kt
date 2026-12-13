@@ -50,6 +50,7 @@ class WargaFragment : ListFragment() {
             requireContext(), if (w == null) "Tambah warga" else "Ubah warga",
             listOf(
                 Dialogs.Field("Nama lengkap", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS, w?.let { s(it, "nama") } ?: ""),
+                Dialogs.Field("NIK", InputType.TYPE_CLASS_NUMBER, w?.let { s(it, "nik") } ?: ""),
                 Dialogs.Field("No. KK (sama untuk satu keluarga)", InputType.TYPE_CLASS_NUMBER, w?.let { s(it, "noKk") } ?: ""),
                 Dialogs.Field("Hubungan (Kepala Keluarga/Istri/Anak)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS, w?.let { s(it, "hubungan") } ?: ""),
                 Dialogs.Field("Alamat / No. rumah", InputType.TYPE_CLASS_TEXT, w?.let { s(it, "alamat") } ?: ""),
@@ -59,9 +60,10 @@ class WargaFragment : ListFragment() {
         ) { v ->
             when {
                 v[0].isEmpty() -> "Nama wajib diisi"
-                v[5].isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(v[5]).matches() -> "Email tidak valid"
+                v[6].isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(v[6]).matches() -> "Email tidak valid"
                 else -> {
-                    val body = jsonOf("nama" to v[0], "noKk" to v[1], "hubungan" to v[2], "alamat" to v[3], "noHp" to v[4], "email" to v[5])
+                    val body = jsonOf("nama" to v[0], "nik" to v[1], "noKk" to v[2],
+                        "hubungan" to v[3], "alamat" to v[4], "noHp" to v[5], "email" to v[6])
                     val method = if (w == null) "POST" else "PUT"
                     val path = if (w == null) "/api/warga" else "/api/warga/${s(w, "id")}"
                     api(method, path, body) { x -> if (x.ok) load() else toast(x.error ?: "Gagal menyimpan") }
@@ -436,6 +438,158 @@ class RiwayatFragment : ListFragment() {
     }
 }
 
+/* ---------------------------------------------------------------- Pendaftaran warga */
+class PendaftaranFragment : ListFragment() {
+    private var data = emptyList<JSONObject>()
+    override val emptyText get() = "Belum ada pengajuan pendaftaran warga."
+
+    override fun load() {
+        showLoading()
+        api("GET", "/api/pendaftaran") { r ->
+            if (!r.ok) { showError(r.error ?: "Gagal memuat"); return@api }
+            data = r.arr.objs()
+            val g = hijau(); val m = merah(); val k = kuning()
+            showRows(data.map {
+                Row(s(it, "id"), s(it, "nama"), "NIK ${s(it, "nik")} • ${s(it, "alamat")}",
+                    s(it, "status").uppercase(),
+                    when (s(it, "status")) { "disetujui" -> g; "ditolak" -> m; else -> k })
+            })
+        }
+    }
+
+    override fun onRow(r: Row) {
+        val item = data.firstOrNull { s(it, "id") == r.id } ?: return
+        if (!isRt) return
+        if (s(item, "status") == "menunggu") {
+            Dialogs.pilih(requireContext(), s(item, "nama"), arrayOf("Lihat data", "Setujui", "Tolak")) { i ->
+                when (i) {
+                    0 -> Dialogs.info(requireContext(), "Data pendaftaran",
+                        "Nama: ${s(item, "nama")}\nEmail: ${s(item, "email")}\nNIK: ${s(item, "nik")}\nKK: ${s(item, "noKk")}\nAlamat: ${s(item, "alamat")}\nHP: ${s(item, "noHp")}")
+                    1 -> prosesPendaftaran(r.id, "disetujui")
+                    2 -> prosesPendaftaran(r.id, "ditolak")
+                }
+            }
+        } else {
+            Dialogs.info(requireContext(), s(item, "nama"), "Status pendaftaran: ${s(item, "status")}")
+        }
+    }
+
+    private fun prosesPendaftaran(id: String, status: String) {
+        api("POST", "/api/pendaftaran/$id/status", jsonOf("status" to status)) { r ->
+            if (r.ok) load() else toast(r.error ?: "Gagal memproses")
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- Komunitas */
+class KomunitasFragment : ListFragment() {
+    private var data = emptyList<JSONObject>()
+    override val fabVisible get() = true
+    override val emptyText get() = "Belum ada pesan komunitas."
+
+    override fun load() {
+        showLoading()
+        api("GET", "/api/komunitas") { r ->
+            if (!r.ok) { showError(r.error ?: "Gagal memuat"); return@api }
+            data = r.arr.objs()
+            showRows(data.map {
+                Row(s(it, "id"), s(it, "nama"), s(it, "pesan") + " • " + Fmt.tanggal(it.optLong("tanggal")))
+            })
+        }
+    }
+
+    override fun onFab() {
+        Dialogs.form(requireContext(), "Pesan komunitas",
+            listOf(Dialogs.Field("Pesan", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+        ) { v ->
+            if (v[0].isEmpty()) "Pesan wajib diisi" else {
+                api("POST", "/api/komunitas", jsonOf("pesan" to v[0])) { r ->
+                    if (r.ok) load() else toast(r.error ?: "Gagal mengirim")
+                }
+                null
+            }
+        }
+    }
+
+    override fun onRow(r: Row) {
+        val item = data.firstOrNull { s(it, "id") == r.id } ?: return
+        Dialogs.info(requireContext(), s(item, "nama"), s(item, "pesan") + "\n\n" + Fmt.tanggal(item.optLong("tanggal")))
+    }
+}
+
+/* ---------------------------------------------------------------- Rutinitas dan absensi */
+class RutinitasFragment : ListFragment() {
+    private var data = emptyList<JSONObject>()
+    override val fabVisible get() = isRt
+    override val emptyText get() = "Belum ada jadwal rutinitas."
+
+    override fun load() {
+        showLoading()
+        api("GET", "/api/rutinitas") { r ->
+            if (!r.ok) { showError(r.error ?: "Gagal memuat"); return@api }
+            data = r.arr.objs()
+            showRows(data.map {
+                Row(s(it, "id"), s(it, "nama"), "${s(it, "jenis")} • ${s(it, "hari")} ${s(it, "jam")} • ${s(it, "lokasi")}",
+                    s(it, "hari").uppercase())
+            })
+        }
+    }
+
+    override fun onFab() {
+        Dialogs.form(requireContext(), "Tambah rutinitas",
+            listOf(
+                Dialogs.Field("Nama kegiatan", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),
+                Dialogs.Field("Jenis (Siskamling/Kerja bakti/Agustusan)", InputType.TYPE_CLASS_TEXT),
+                Dialogs.Field("Hari", InputType.TYPE_CLASS_TEXT),
+                Dialogs.Field("Jam", InputType.TYPE_CLASS_TEXT),
+                Dialogs.Field("Lokasi", InputType.TYPE_CLASS_TEXT)
+            )
+        ) { v ->
+            if (v[0].isEmpty() || v[2].isEmpty()) "Nama kegiatan dan hari wajib diisi" else {
+                api("POST", "/api/rutinitas", jsonOf(
+                    "nama" to v[0], "jenis" to v[1].ifEmpty { "Rutinitas" },
+                    "hari" to v[2], "jam" to v[3], "lokasi" to v[4]
+                )) { r -> if (r.ok) load() else toast(r.error ?: "Gagal menyimpan") }
+                null
+            }
+        }
+    }
+
+    override fun onRow(r: Row) {
+        val item = data.firstOrNull { s(it, "id") == r.id } ?: return
+        if (isRt) {
+            Dialogs.pilih(requireContext(), s(item, "nama"), arrayOf("Lihat jadwal", "Hapus jadwal")) { i ->
+                if (i == 0) Dialogs.info(requireContext(), s(item, "nama"),
+                    "${s(item, "jenis")}\n${s(item, "hari")} ${s(item, "jam")}\nLokasi: ${s(item, "lokasi")}")
+                else Dialogs.confirm(requireContext(), "Hapus jadwal ${s(item, "nama")}?", "Hapus") {
+                    api("DELETE", "/api/rutinitas/${r.id}") { x -> if (x.ok) load() else toast(x.error ?: "Gagal") }
+                }
+            }
+        } else {
+            Dialogs.pilih(requireContext(), s(item, "nama"), arrayOf("Konfirmasi hadir", "Ajukan ganti hari")) { i ->
+                if (i == 0) kirimAbsensi(r.id, "hadir", "")
+                else Dialogs.form(requireContext(), "Ajukan ganti hari",
+                    listOf(
+                        Dialogs.Field("Hari pengganti", InputType.TYPE_CLASS_TEXT),
+                        Dialogs.Field("Alasan", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+                    )
+                ) { v ->
+                    if (v[0].isEmpty()) "Hari pengganti wajib diisi" else {
+                        kirimAbsensi(r.id, "ganti", v[0], v[1]); null
+                    }
+                }
+            }
+        }
+    }
+
+    private fun kirimAbsensi(rutinitasId: String, jenis: String, hariGanti: String, keterangan: String = "") {
+        api("POST", "/api/absensi", jsonOf(
+            "rutinitasId" to rutinitasId, "jenis" to jenis,
+            "hariGanti" to hariGanti, "keterangan" to keterangan
+        )) { r -> if (r.ok) toast("Konfirmasi terkirim") else toast(r.error ?: "Gagal") }
+    }
+}
+
 /* ---------------------------------------------------------------- Profil & Pengaturan */
 class ProfilFragment : ListFragment() {
     override fun load() {
@@ -452,9 +606,10 @@ class ProfilFragment : ListFragment() {
             if (w != null) {
                 rows.add(Row("h", "Data kependudukan", header = true))
                 rows.add(Row("4", s(w, "noKk").ifEmpty { "-" }, "No. KK"))
-                rows.add(Row("5", s(w, "hubungan").ifEmpty { "-" }, "Hubungan keluarga"))
-                rows.add(Row("6", s(w, "alamat").ifEmpty { "-" }, "Alamat"))
-                rows.add(Row("7", s(w, "noHp").ifEmpty { "-" }, "No. HP"))
+                rows.add(Row("5", s(w, "nik").ifEmpty { "-" }, "NIK"))
+                rows.add(Row("6", s(w, "hubungan").ifEmpty { "-" }, "Hubungan keluarga"))
+                rows.add(Row("7", s(w, "alamat").ifEmpty { "-" }, "Alamat"))
+                rows.add(Row("8", s(w, "noHp").ifEmpty { "-" }, "No. HP"))
             } else if (s(o, "role") != "rt") {
                 rows.add(Row("h", "Data kependudukan", header = true))
                 rows.add(Row("8", "Belum terhubung", "Minta RT mengisi email ini di Data Warga"))

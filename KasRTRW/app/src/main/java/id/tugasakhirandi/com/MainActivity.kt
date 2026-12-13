@@ -38,7 +38,8 @@ class MainActivity : BaseActivity() {
         "laporan" to "Laporan Keuangan", "iuran" to "Iuran", "jenis" to "Jenis Iuran",
         "bayar" to "Pembayaran",
         "riwayat" to "Riwayat Transaksi", "pengumuman" to "Pengumuman", "permohonan" to "Permohonan",
-        "profil" to "Profil Saya", "pengaturan" to "Pengaturan"
+        "profil" to "Profil Saya", "pengaturan" to "Pengaturan", "pendaftaran" to "Pendaftaran Warga",
+        "komunitas" to "Komunitas", "rutinitas" to "Rutinitas"
     )
 
     private fun menuFor(rt: Boolean): List<Menu> =
@@ -52,6 +53,9 @@ class MainActivity : BaseActivity() {
             Menu("laporan", "Laporan Keuangan", R.drawable.ic_report),
             Menu("iuran", "Iuran Warga", R.drawable.ic_receipt),
             Menu("pengumuman", "Pengumuman", R.drawable.ic_bell),
+            Menu("pendaftaran", "Pendaftaran Warga", R.drawable.ic_people),
+            Menu("rutinitas", "Rutinitas", R.drawable.ic_history),
+            Menu("komunitas", "Komunitas", R.drawable.ic_chat),
             Menu("pengaturan", "Pengaturan", R.drawable.ic_settings)
         ) else listOf(
             Menu("dashboard", "Dashboard", R.drawable.ic_dashboard),
@@ -62,6 +66,8 @@ class MainActivity : BaseActivity() {
             Menu("riwayat", "Riwayat Transaksi", R.drawable.ic_history),
             Menu("laporan", "Laporan Keuangan", R.drawable.ic_report),
             Menu("pengumuman", "Pengumuman", R.drawable.ic_bell),
+            Menu("rutinitas", "Rutinitas", R.drawable.ic_history),
+            Menu("komunitas", "Komunitas", R.drawable.ic_chat),
             Menu("pengaturan", "Pengaturan", R.drawable.ic_settings)
         )
 
@@ -194,6 +200,9 @@ class MainActivity : BaseActivity() {
             "riwayat" -> RiwayatFragment()
             "pengumuman" -> PengumumanFragment()
             "permohonan" -> PermohonanFragment()
+            "pendaftaran" -> PendaftaranFragment()
+            "komunitas" -> KomunitasFragment()
+            "rutinitas" -> RutinitasFragment()
             "profil" -> ProfilFragment()
             "pengaturan" -> PengaturanFragment()
             else -> return
