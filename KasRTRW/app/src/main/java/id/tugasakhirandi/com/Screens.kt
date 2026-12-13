@@ -237,7 +237,8 @@ class IuranFragment : ListFragment() {
                 }
             }
         } else if (!lunas) {
-            Pay.pilihDanMulai(ctx, r.id, "ALL")
+            Dialogs.info(ctx, "Pembayaran iuran",
+                "Bayar langsung kepada pengurus RT. Lampirkan bukti transfer atau tunai, lalu minta RT mencatat pelunasan agar kas dan laporan diperbarui.")
         }
     }
 
