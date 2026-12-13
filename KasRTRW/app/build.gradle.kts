@@ -13,9 +13,6 @@ android {
         targetSdk = 34
         versionCode = 2
         versionName = "2.0"
-        // Alamat server bawaan. Bisa diganti saat build: -PserverUrl=https://server-anda.com
-        val serverUrl = (project.findProperty("serverUrl") as String?) ?: "http://127.0.0.1:3000"
-        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
 
     signingConfigs {
@@ -42,7 +39,6 @@ android {
     }
     buildFeatures {
         viewBinding = true
-        buildConfig = true
     }
 }
 

@@ -475,9 +475,7 @@ class PengaturanFragment : ListFragment() {
         showRows(
             listOf(
                 Row("tema", "Tema tampilan", tema, "Ubah"),
-                Row("server", "Alamat server", Session.server(ctx), "Ubah"),
-                Row("tes", "Tes koneksi server", "Cek apakah server Node.js bisa dijangkau"),
-                Row("tentang", "Tentang aplikasi", "Kas RT/RW versi 2.0")
+                Row("tentang", "Tentang aplikasi", "Kas RT/RW offline • data tersimpan di perangkat ini")
             )
         )
     }
@@ -494,21 +492,7 @@ class PengaturanFragment : ListFragment() {
                 Session.setTheme(ctx, mode)
                 androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
             }
-            "server" -> Dialogs.form(
-                ctx, "Alamat server",
-                listOf(Dialogs.Field("http://127.0.0.1:3000", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, Session.server(ctx)))
-            ) { v ->
-                if (!(v[0].startsWith("http://") || v[0].startsWith("https://"))) "Harus diawali http:// atau https://" else {
-                    Session.setServer(ctx, v[0]); load(); null
-                }
-            }
-            "tes" -> api("GET", "/api/ping") { x ->
-                toast(
-                    if (x.ok) "Terhubung. Pembayaran online: " + if (x.obj.optBoolean("paymentConfigured")) "aktif" else "belum dikonfigurasi"
-                    else (x.error ?: "Gagal terhubung")
-                )
-            }
-            "tentang" -> Dialogs.info(ctx, "Kas RT/RW", "Aplikasi pengelolaan kas dan iuran RT/RW.\nAndroid (Kotlin) + backend Node.js.\n\nPackage: id.tugasakhirandi.com")
+            "tentang" -> Dialogs.info(ctx, "Kas RT/RW", "Aplikasi pengelolaan kas dan iuran RT/RW.\n\nBerjalan offline. Data hanya tersimpan di perangkat ini dan tidak disinkronkan.\n\nPackage: id.tugasakhirandi.com")
         }
     }
 }

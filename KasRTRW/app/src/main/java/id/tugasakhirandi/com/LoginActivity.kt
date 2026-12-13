@@ -9,7 +9,6 @@ import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.util.Patterns
 import android.view.View
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import id.tugasakhirandi.com.databinding.ActivityLoginBinding
 
@@ -48,9 +47,7 @@ class LoginActivity : BaseActivity() {
             sembunyiError()
         }
         b.btnSubmit.setOnClickListener { kirim() }
-        b.tvServer.setOnClickListener { aturServer() }
-
-        Anim.enter(listOf(b.tvBrand, b.tvTagline, b.formCard, b.tvToggle, b.tvServer), 80L, 90L)
+        Anim.enter(listOf(b.tvBrand, b.tvTagline, b.formCard, b.tvToggle), 80L, 90L)
     }
 
     private fun refresh() {
@@ -123,28 +120,6 @@ class LoginActivity : BaseActivity() {
             b.btnSubmit.text = "Berhasil ✓"
             b.btnSubmit.backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, R.color.green))
             b.btnSubmit.postDelayed({ openMain() }, 550)
-        }
-    }
-
-    private fun aturServer() {
-        Dialogs.form(
-            this, "Alamat server",
-            listOf(Dialogs.Field("Contoh: http://127.0.0.1:3000", InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_CLASS_TEXT, Session.server(this)))
-        ) { v ->
-            val u = v[0]
-            if (!(u.startsWith("http://") || u.startsWith("https://"))) {
-                "Alamat harus diawali http:// atau https://"
-            } else {
-                Session.setServer(this, u)
-                Api.call("GET", "/api/ping") { r ->
-                    Toast.makeText(
-                        this,
-                        if (r.ok) "Terhubung ke server" else (r.error ?: "Gagal terhubung"),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-                null
-            }
         }
     }
 

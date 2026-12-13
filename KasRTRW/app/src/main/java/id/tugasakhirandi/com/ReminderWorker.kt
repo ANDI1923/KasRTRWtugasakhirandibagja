@@ -10,7 +10,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.json.JSONObject
 
-/** Mengecek tagihan warga dan menampilkan notifikasi jika jatuh tempo <= 3 hari atau sudah terlambat. */
+/** Mengecek tagihan lokal warga dan menampilkan notifikasi jika segera jatuh tempo. */
 class ReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
 
     override fun doWork(): Result {

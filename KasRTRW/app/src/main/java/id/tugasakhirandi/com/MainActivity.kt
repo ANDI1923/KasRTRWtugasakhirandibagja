@@ -8,16 +8,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import id.tugasakhirandi.com.databinding.ActivityMainBinding
@@ -33,15 +30,13 @@ class MainActivity : BaseActivity() {
     private val menuViews = mutableMapOf<String, ItemDrawerBinding>()
     private var menuAnimated = false
     private var badgeAnim: ValueAnimator? = null
-    private var expired = false
-
     private val izinNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val titles = mapOf(
         "dashboard" to "Dashboard", "warga" to "Data Warga", "keluarga" to "Data Keluarga",
         "kas" to "Kas RT", "masuk" to "Pemasukan", "keluar" to "Pengeluaran",
         "laporan" to "Laporan Keuangan", "iuran" to "Iuran", "jenis" to "Jenis Iuran",
-        "bayar" to "Pembayaran", "va" to "Virtual Account", "qris" to "QRIS",
+        "bayar" to "Pembayaran",
         "riwayat" to "Riwayat Transaksi", "pengumuman" to "Pengumuman", "permohonan" to "Permohonan",
         "profil" to "Profil Saya", "pengaturan" to "Pengaturan"
     )
@@ -56,8 +51,6 @@ class MainActivity : BaseActivity() {
             Menu("keluar", "Pengeluaran", R.drawable.ic_out),
             Menu("laporan", "Laporan Keuangan", R.drawable.ic_report),
             Menu("iuran", "Iuran Warga", R.drawable.ic_receipt),
-            Menu("va", "Virtual Account", R.drawable.ic_card),
-            Menu("qris", "QRIS", R.drawable.ic_qr),
             Menu("pengumuman", "Pengumuman", R.drawable.ic_bell),
             Menu("pengaturan", "Pengaturan", R.drawable.ic_settings)
         ) else listOf(
@@ -66,8 +59,6 @@ class MainActivity : BaseActivity() {
             Menu("keluarga", "Data Keluarga", R.drawable.ic_family),
             Menu("iuran", "Iuran Saya", R.drawable.ic_receipt),
             Menu("bayar", "Pembayaran", R.drawable.ic_wallet),
-            Menu("va", "Virtual Account", R.drawable.ic_card),
-            Menu("qris", "QRIS", R.drawable.ic_qr),
             Menu("riwayat", "Riwayat Transaksi", R.drawable.ic_history),
             Menu("laporan", "Laporan Keuangan", R.drawable.ic_report),
             Menu("pengumuman", "Pengumuman", R.drawable.ic_bell),
@@ -87,15 +78,6 @@ class MainActivity : BaseActivity() {
         val lp = window.attributes
         lp.preferredRefreshRate = 120f
         window.attributes = lp
-
-        Api.onExpired = {
-            if (!expired) {
-                expired = true
-                Session.clear(this)
-                Toast.makeText(this, "Sesi berakhir, silakan login ulang", Toast.LENGTH_LONG).show()
-                goLogin()
-            }
-        }
 
         val rt = Session.isRt(this)
         val nama = Session.nama(this)
@@ -208,9 +190,7 @@ class MainActivity : BaseActivity() {
             "laporan" -> LaporanFragment()
             "iuran" -> IuranFragment()
             "jenis" -> JenisFragment()
-            "bayar" -> PembayaranFragment.of("ALL")
-            "va" -> PembayaranFragment.of("VA")
-            "qris" -> PembayaranFragment.of("QRIS")
+            "bayar" -> PembayaranFragment()
             "riwayat" -> RiwayatFragment()
             "pengumuman" -> PengumumanFragment()
             "permohonan" -> PermohonanFragment()
@@ -241,9 +221,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun jadwalkanPengingat() {
-        val c = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val req = PeriodicWorkRequest.Builder(ReminderWorker::class.java, 1, TimeUnit.DAYS)
-            .setConstraints(c)
             .build()
         WorkManager.getInstance(this)
             .enqueueUniquePeriodicWork("reminder_iuran", ExistingPeriodicWorkPolicy.KEEP, req)
@@ -260,7 +238,6 @@ class MainActivity : BaseActivity() {
 
     override fun onDestroy() {
         badgeAnim?.cancel()
-        Api.onExpired = null
         super.onDestroy()
     }
 }

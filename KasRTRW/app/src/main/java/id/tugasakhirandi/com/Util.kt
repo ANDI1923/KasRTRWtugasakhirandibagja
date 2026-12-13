@@ -44,8 +44,6 @@ object Fmt {
 }
 
 object Session {
-    val DEFAULT_SERVER: String get() = BuildConfig.SERVER_URL
-
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("kas_session", Context.MODE_PRIVATE)
     private fun s(c: Context) = c.applicationContext.getSharedPreferences("kas_settings", Context.MODE_PRIVATE)
 
@@ -59,14 +57,9 @@ object Session {
     fun nama(c: Context): String = p(c).getString("nama", "") ?: ""
     fun email(c: Context): String = p(c).getString("email", "") ?: ""
     fun isRt(c: Context): Boolean = role(c) == "rt"
-    fun loggedIn(c: Context): Boolean = token(c).isNotEmpty() && role(c).isNotEmpty()
+    fun loggedIn(c: Context): Boolean = token(c).startsWith("local:") && role(c).isNotEmpty()
     fun clear(c: Context) {
         p(c).edit().clear().apply()
-    }
-
-    fun server(c: Context): String = s(c).getString("server", DEFAULT_SERVER) ?: DEFAULT_SERVER
-    fun setServer(c: Context, v: String) {
-        s(c).edit().putString("server", v.trim().trimEnd('/')).apply()
     }
 
     fun theme(c: Context): Int = s(c).getInt("theme", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
