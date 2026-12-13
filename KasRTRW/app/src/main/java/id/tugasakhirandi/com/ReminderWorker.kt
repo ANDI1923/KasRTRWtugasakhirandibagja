@@ -51,7 +51,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
         val ctx = applicationContext
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Aktivitas Kas RT/RW", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL, "Aktivitas RUCAS", NotificationManager.IMPORTANCE_DEFAULT)
         )
         val pi = PendingIntent.getActivity(
             ctx, layar.hashCode(), Intent(ctx, MainActivity::class.java).putExtra("screen", layar),

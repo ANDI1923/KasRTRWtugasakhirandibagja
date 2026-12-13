@@ -52,7 +52,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "kas_rtrw_local.d
         val me = currentUser()
 
         if (path == "/api/ping" && method == "GET") {
-            return ok(jsonOf("name" to "KasRTRW", "paymentConfigured" to false))
+            return ok(jsonOf("name" to "RUCAS", "paymentConfigured" to false))
         }
         if (path == "/api/auth/register" && method == "POST") return register(body)
         if (path == "/api/auth/login" && method == "POST") return login(body)

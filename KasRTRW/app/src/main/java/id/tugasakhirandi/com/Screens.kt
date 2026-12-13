@@ -525,7 +525,7 @@ class PengaturanFragment : ListFragment() {
         showRows(
             listOf(
                 Row("tema", "Tema tampilan", tema, "Ubah"),
-                Row("tentang", "Tentang aplikasi", "Kas RT/RW offline • data tersimpan di perangkat ini")
+                Row("tentang", "Tentang aplikasi", "RUCAS offline • data tersimpan di perangkat ini")
             )
         )
     }
@@ -542,7 +542,7 @@ class PengaturanFragment : ListFragment() {
                 Session.setTheme(ctx, mode)
                 androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
             }
-            "tentang" -> Dialogs.info(ctx, "Kas RT/RW", "Aplikasi pengelolaan kas dan iuran RT/RW.\n\nBerjalan offline. Data hanya tersimpan di perangkat ini dan tidak disinkronkan.\n\nPackage: id.tugasakhirandi.com")
+            "tentang" -> Dialogs.info(ctx, "RUCAS", "Aplikasi pengelolaan kas dan iuran RT/RW.\n\nBerjalan offline. Data hanya tersimpan di perangkat ini dan tidak disinkronkan.\n\nPackage: id.tugasakhirandi.com")
         }
     }
 }

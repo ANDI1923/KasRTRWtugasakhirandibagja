@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "KasRTRW"
+rootProject.name = "RUCAS"
 include(":app")

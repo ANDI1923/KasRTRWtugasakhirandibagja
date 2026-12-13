@@ -1,4 +1,4 @@
-# Kas RT/RW - Android Offline
+# RUCAS - Kas RT/RW Offline
 
 Aplikasi Android untuk demo pencatatan kas, warga, iuran, pengumuman, dan laporan RT/RW.
 
