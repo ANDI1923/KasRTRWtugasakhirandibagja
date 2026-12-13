@@ -235,7 +235,8 @@ class IuranFragment : ListFragment() {
                 }
             }
         } else if (!lunas) {
-            Pay.pilihDanMulai(ctx, r.id, "ALL")
+            Dialogs.info(ctx, "Pembayaran offline",
+                "Bayar langsung secara tunai kepada pengurus RT. Minta pengurus mencatat pelunasan di aplikasi pada perangkatnya.")
         }
     }
 
