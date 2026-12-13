@@ -186,23 +186,30 @@ class MainActivity : BaseActivity() {
 
     fun navigate(key: String) {
         b.drawer.closeDrawers()
-        if (key == current) return
-        if (key == "pengumuman") {
-            startActivity(Intent(this, PengumumanActivity::class.java))
+        val activityClass = when (key) {
+            "pengumuman" -> PengumumanActivity::class.java
+            "warga" -> WargaActivity::class.java
+            "laporan" -> LaporanActivity::class.java
+            "iuran" -> IuranActivity::class.java
+            "riwayat" -> RiwayatActivity::class.java
+            else -> null
+        }
+        if (activityClass != null) {
+            current = key
+            b.tvTitle.text = titles[key] ?: ""
+            tandai(key)
+            startActivity(Intent(this, activityClass))
             return
         }
+        if (key == current) return
         val f: Fragment = when (key) {
             "dashboard" -> DashboardFragment()
-            "warga" -> WargaFragment()
             "keluarga" -> KeluargaFragment()
             "kas" -> TransaksiFragment.of("")
             "masuk" -> TransaksiFragment.of("MASUK")
             "keluar" -> TransaksiFragment.of("KELUAR")
-            "laporan" -> LaporanFragment()
-            "iuran" -> IuranFragment()
             "jenis" -> JenisFragment()
             "bayar" -> PembayaranFragment()
-            "riwayat" -> RiwayatFragment()
             "permohonan" -> PermohonanFragment()
             "pendaftaran" -> PendaftaranFragment()
             "komunitas" -> KomunitasFragment()
