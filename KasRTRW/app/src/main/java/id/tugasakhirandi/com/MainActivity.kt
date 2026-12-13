@@ -3,6 +3,7 @@ package id.tugasakhirandi.com
 import android.Manifest
 import android.animation.ValueAnimator
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -186,6 +187,10 @@ class MainActivity : BaseActivity() {
     fun navigate(key: String) {
         b.drawer.closeDrawers()
         if (key == current) return
+        if (key == "pengumuman") {
+            startActivity(Intent(this, PengumumanActivity::class.java))
+            return
+        }
         val f: Fragment = when (key) {
             "dashboard" -> DashboardFragment()
             "warga" -> WargaFragment()
@@ -198,7 +203,6 @@ class MainActivity : BaseActivity() {
             "jenis" -> JenisFragment()
             "bayar" -> PembayaranFragment()
             "riwayat" -> RiwayatFragment()
-            "pengumuman" -> PengumumanFragment()
             "permohonan" -> PermohonanFragment()
             "pendaftaran" -> PendaftaranFragment()
             "komunitas" -> KomunitasFragment()
