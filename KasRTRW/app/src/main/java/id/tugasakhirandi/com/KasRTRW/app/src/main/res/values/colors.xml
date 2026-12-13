@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="navy">#0A1A3F</color>
+    <color name="accent">#2F6BFF</color>
+    <color name="sky">#7CC4FF</color>
+
+    <!-- Tema terang -->
+    <color name="bg_start">#EAF2FF</color>
+    <color name="bg_end">#F8FBFF</color>
+    <color name="blob1">#665B8CFF</color>
+    <color name="blob2">#667DD3FC</color>
+    <color name="blob3">#55A5B4FC</color>
+    <color name="text_primary">#0B1B3A</color>
+    <color name="text_secondary">#5B6B8C</color>
+    <color name="glass_fill">#B8FFFFFF</color>
+    <color name="glass_stroke">#99FFFFFF</color>
+    <color name="glass_strong">#E6FFFFFF</color>
+    <color name="input_fill">#99FFFFFF</color>
+    <color name="drawer_fill">#F2F4F8FF</color>
+    <color name="ripple">#1A2F6BFF</color>
+    <color name="green">#16A34A</color>
+    <color name="red">#DC2626</color>
+    <color name="amber">#D97706</color>
+    <color name="chart_grid">#1F0B1B3A</color>
+    <color name="accent_soft">#262F6BFF</color>
+</resources>
