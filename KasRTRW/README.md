@@ -16,8 +16,11 @@ Tidak perlu Node.js, server, kabel USB untuk server, internet, atau akun pembaya
 - Data disimpan dalam database lokal pada perangkat yang menjalankan aplikasi.
 - Data tidak dibagikan atau disinkronkan ke HP lain. Menghapus aplikasi atau data aplikasi akan menghapus data lokal.
 - Untuk mencoba fitur RT, buat akun RT dengan kode demo `RTRW2026`, lalu tambahkan warga, jenis iuran, dan tagihan.
-- Pembayaran pada demo dicatat tunai oleh akun RT. Virtual Account dan QRIS tidak tersedia dalam mode offline.
-- Warga di perangkat berbeda tidak dapat melihat data perangkat RT tanpa server atau mekanisme sinkronisasi; gunakan satu perangkat untuk demo alur lengkap.
+- Akun warga dapat mengirim foto bukti pembayaran dari kamera atau galeri; akun RT meninjau dan menyetujui/menolak bukti di menu **Bukti Pembayaran**.
+- Akun RT dapat melampirkan foto nota pembelian saat mencatat transaksi. Foto tersimpan secara lokal bersama transaksi.
+- Pengingat iuran dan pemeriksaan bukti memakai notifikasi lokal perangkat. Izinkan notifikasi saat diminta.
+- Tema terang/gelap dapat diubah dari menu **Pengaturan**; navigasi, daftar, dan formulir memakai animasi ringan.
+- Pembayaran VA/QRIS, notifikasi antarperangkat, dan sinkronisasi akun tidak tersedia tanpa backend. Warga di perangkat berbeda tidak dapat melihat data RT; gunakan satu perangkat untuk demo alur lengkap.
 
 ## Build APK
 

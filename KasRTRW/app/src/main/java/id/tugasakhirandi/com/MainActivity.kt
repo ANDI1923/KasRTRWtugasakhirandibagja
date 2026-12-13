@@ -37,6 +37,7 @@ class MainActivity : BaseActivity() {
         "kas" to "Kas RT", "masuk" to "Pemasukan", "keluar" to "Pengeluaran",
         "laporan" to "Laporan Keuangan", "iuran" to "Iuran", "jenis" to "Jenis Iuran",
         "bayar" to "Pembayaran",
+        "bukti" to "Bukti Pembayaran",
         "riwayat" to "Riwayat Transaksi", "pengumuman" to "Pengumuman", "permohonan" to "Permohonan",
         "profil" to "Profil Saya", "pengaturan" to "Pengaturan"
     )
@@ -51,6 +52,8 @@ class MainActivity : BaseActivity() {
             Menu("keluar", "Pengeluaran", R.drawable.ic_out),
             Menu("laporan", "Laporan Keuangan", R.drawable.ic_report),
             Menu("iuran", "Iuran Warga", R.drawable.ic_receipt),
+            Menu("bukti", "Bukti Pembayaran", R.drawable.ic_card),
+            Menu("permohonan", "Permohonan Warga", R.drawable.ic_chat),
             Menu("pengumuman", "Pengumuman", R.drawable.ic_bell),
             Menu("pengaturan", "Pengaturan", R.drawable.ic_settings)
         ) else listOf(
@@ -89,7 +92,7 @@ class MainActivity : BaseActivity() {
         Anim.pressable(b.btnMenu)
         Anim.pressable(b.btnBell)
         b.btnMenu.setOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
-        b.btnBell.setOnClickListener { navigate(if (rt) "permohonan" else "iuran") }
+        b.btnBell.setOnClickListener { navigate(if (rt) "bukti" else "iuran") }
         b.btnLogout.setOnClickListener {
             Dialogs.confirm(this, "Keluar dari akun ini?", "Keluar") {
                 Session.clear(this)
@@ -131,17 +134,15 @@ class MainActivity : BaseActivity() {
         })
 
         if (savedInstanceState == null) {
-            navigate("dashboard")
+            navigate(intent.getStringExtra("screen") ?: "dashboard")
         } else {
             current = savedInstanceState.getString("current", "dashboard")
             b.tvTitle.text = titles[current] ?: ""
             tandai(current)
         }
 
-        if (!rt) {
-            jadwalkanPengingat()
-            mintaIzinNotifikasi()
-        }
+        jadwalkanPengingat()
+        mintaIzinNotifikasi()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -191,6 +192,7 @@ class MainActivity : BaseActivity() {
             "iuran" -> IuranFragment()
             "jenis" -> JenisFragment()
             "bayar" -> PembayaranFragment()
+            "bukti" -> BuktiPembayaranFragment()
             "riwayat" -> RiwayatFragment()
             "pengumuman" -> PengumumanFragment()
             "permohonan" -> PermohonanFragment()
